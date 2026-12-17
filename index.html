@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy Masker • Harshit Singh Jadon</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;background:#0b1019;color:#eef3ff;font:16px/1.55 system-ui;max-width:1160px;padding:4vw}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{font:13px monospace;padding:20px 0;color:#aab9ce}
+header{border-bottom:1px solid #324052}
+a,small,b,strong{color:#65edcf}
+small{font:600 12px monospace;letter-spacing:2px}
+h1{font-size:clamp(36px,6vw,68px);letter-spacing:-.05em;margin:5px 0;line-height:1.13}
+h2{font-size:18px;margin:0 0 12px}
+p{color:#bdcbe0;margin:8px 0 20px;max-width:68ch}
+main{padding:40px 0 25px}
+section{display:grid;grid-template-columns:2fr 3fr;gap:18px}
+article,aside{border:1px solid #2b394e;border-radius:18px;padding:22px;background:#121c2a;min-width:0;overflow-wrap:anywhere}
+aside{margin-top:18px;background:transparent}
+textarea{width:100%;height:245px;background:#090f19;color:#e0ebff;padding:13px;font:14px/1.55 monospace;resize:vertical;border:1px solid #435167;border-radius:9px}
+button{font:600 14px system-ui;background:#65edcf;color:#0b1019;border:0;cursor:pointer;border-radius:9px;padding:12px 16px}
+button+button,footer button{background:#25344a;color:white}
+button:hover{filter:brightness(1.2)}
+.line{margin-top:14px;font:14px monospace}
+meter{width:100%;height:12px;appearance:none;background:#25344a;border:0;border-radius:8px}
+meter::-webkit-meter-bar{background:#25344a;border:0}
+meter::-webkit-meter-optimum-value{background:#65edcf}
+meter::-moz-meter-bar{background:#65edcf}
+strong{font-size:26px;line-height:1.25;display:block;margin-bottom:15px}
+#output{max-height:520px;overflow:auto}
+@media(max-width:760px){section{grid-template-columns:1fr}article{padding:16px}textarea{height:180px}}
+</style>
+<header><a href="https://github.com/Jadon0509">HSJ / ENGINEERING LAB</a><span>LOCAL ONLY · 6 / 10</span></header>
+<main><small>DATA PRIVACY</small><h1>Privacy Masker</h1><p>Replace email addresses, IPv4 addresses and phone-like strings with consistent placeholders in sample notes.</p></main>
+<section><article><h2><label for="data">Input workspace</label></h2><p>Paste plain text. Use fictional values only.</p>
+<textarea id="data" spellcheck="false" maxlength="30000"></textarea>
+<div class="line"><button id="go">Run analysis ↗</button><button id="reset">Reset sample</button></div></article>
+<article><h2>Analysis</h2><div id="output" aria-live="polite"></div></article></section>
+<aside><h2>How to read the result</h2>Repeated exact matches share a placeholder within each run. Pattern matching can miss personal information and mistake numeric identifiers for phones. Review results manually. This demonstration cannot guarantee anonymization.</aside>
+<footer><a href="https://www.linkedin.com/in/jadon-harshit-singh">Harshit Singh Jadon</a><button id="check">Run self-tests</button><span id="status" role="status"></span></footer>
+<script>
+'use strict';
+const sample = "Contact alex@example.org from 192.0.2.15\nCall +1 202 555 0123 or email alex@example.org.";
+function requireValid(ok,message='Check the input format.'){
+  if(!ok) throw Error(message);
+}
+function number(s){
+  const n=Number(s);
+  requireValid(String(s).trim() && Number.isFinite(n) && Math.abs(n)<=1e9,'Enter finite numbers within ±1 billion.');
+  return n;
+}
+function numbers(s){return s.split(',').map(number)}
+function pct(n){return (100*n).toFixed(1)+'%'}
+function analyze(input){
+  requireValid(input.trim() && input.length<=30000,'Enter 1–30,000 characters.');
+  const lines=input.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+
+  const mapping=new Map(),counts=new Map();
+  let total=0;
+  const output=input.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b(?:\d{1,3}\.){3}\d{1,3}\b|\+?\d(?:[ ()-]*\d){9,14}/g,value=>{
+    const kind=value.includes('@')?'EMAIL':value.includes('.')?'IP':'PHONE';
+    if(kind==='IP' && value.split('.').some(x=>Number(x)>255))return value;
+    if(!mapping.has(value)){
+      counts.set(kind,(counts.get(kind)||0)+1);
+      mapping.set(value,'['+kind+'_'+counts.get(kind)+']');
+    }
+    total++;
+    return mapping.get(value);
+  });
+  return [total+' matches',mapping.size+' distinct values · masked preview',output.split(/\r?\n/).map((s,i)=>[String(i+1),s])];
+
+}
+const el=id=>document.getElementById(id);
+function show(){
+  const out=el('output');
+  out.replaceChildren();
+  function add(parent,tag,text){
+    const node=document.createElement(tag);
+    node.textContent=text;
+    parent.append(node);
+    return node;
+  }
+  try{
+    const [headline,note,rows]=analyze(el('data').value);
+    add(out,'strong',headline);
+    add(out,'p',note);
+    for(const [key,value,ratio] of rows){
+      const row=add(out,'div','');
+      row.className='line';
+      add(row,'span',key);
+      add(row,'b',value);
+      if(ratio!==undefined){
+        const bar=add(out,'meter','');
+        bar.setAttribute('aria-label',key);
+        bar.value=Math.max(0,Math.min(1,ratio));
+      }
+    }
+  }catch(e){out.replaceChildren(e.message)}
+}
+el('go').onclick=show;
+el('reset').onclick=()=>{el('data').value=sample;show()};
+el('check').onclick=()=>{
+  const cases=[["a@x.org a@x.org", "2 matches"], ["999.0.0.1", "0 matches"], ["2025550100", "1 matches"], ["", null]];
+  let count=0;
+  for(const [input,expected] of cases){
+    try{
+      const result=analyze(input);
+      if(expected!==null && result[0]===expected) count++;
+    }catch(e){if(expected===null) count++}
+  }
+  el('status').textContent=count+' / '+cases.length+' passed';
+};
+el('reset').click();
+</script></html>
