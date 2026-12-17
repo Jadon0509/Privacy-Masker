@@ -4,7 +4,9 @@ Replace email addresses, IPv4 addresses and phone-like strings with consistent p
 
 **DATA PRIVACY** · Vanilla JavaScript · Local processing · No dependencies
 
-## Run
+**[Launch interactive demo ↗](https://jadon0509.github.io/Privacy-Masker/)**
+
+## Run offline
 
 Download [index.html](index.html) using GitHub's Download raw file button and open it in a modern browser. The sample runs immediately. Edit the input and click **Run analysis**. **Reset sample** restores the example.
 
